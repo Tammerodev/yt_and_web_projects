@@ -1,0 +1,98 @@
+from machine import Pin
+import time
+from time import sleep
+from picozero import pico_temp_sensor, pico_led
+
+# The pins used for this project will be as follows:
+# GND (pin 33) -> Shared ground with the geiger counter.
+# VSYS (pin 39) -> Power (+) input from geiger counter
+
+# GP0 (pin 1) -> Blinker LED
+# GP2 (pin 4) -> Speaker
+
+# GP26/ADC0 (pin 31) -> Pulse shaper output
+# GP27/ADC1 (pin 32) -> User interface control dial 
+
+# 3V3 pin 37) -> 3.3V output for the pulse shaper power input.
+
+pin_out_blinker = Pin(1, mode=Pin.OUT)
+
+# Operate these in push/pull!
+pin_out_speaker1 = Pin(15, mode=Pin.OUT)
+pin_out_speaker2 = Pin(13, mode=Pin.OUT)
+
+pin_in_gmpulse = Pin(26, mode=Pin.IN)
+pin_in_ctrldial = Pin(27, mode=Pin.IN)
+
+
+pulses_detected = 0
+
+# --- Interrupt handler ---
+def listen_for_pulses(pin):
+    global pulses_detected
+    pulses_detected += 1   # keep ISR very short!
+
+# Attach interrupt
+pin_in_gmpulse.irq(
+    trigger=Pin.IRQ_FALLING,
+    handler=listen_for_pulses
+)
+
+def speaker_push():
+    pin_out_speaker1.on()
+    pin_out_speaker2.off()
+    
+def speaker_pull():
+    pin_out_speaker1.off()
+    pin_out_speaker2.off()
+
+beep_length = 4;
+
+def speaker_beep():
+    for i in range(0, beep_length):
+        speaker_push()
+        time.sleep_us(50)
+        speaker_pull()
+        time.sleep_us(290)
+# Flash led
+
+pico_led.on()
+time.sleep_ms(500)
+pico_led.off()
+
+# Beep
+for i in range(0,25):
+    speaker_push()
+    time.sleep_ms(2)
+    speaker_pull()
+    time.sleep_ms(2)
+
+for i in range(0,25):
+    speaker_push()
+    time.sleep_ms(1)
+    speaker_pull()
+    time.sleep_ms(1)
+    
+    
+def test():
+    while True:
+        speaker_beep()
+        time.sleep_ms(100)
+    
+# --- Main loop ---
+while True:
+    if pulses_detected > 0:
+        pulses_detected -= 1
+        
+        pin_out_blinker.on()
+        
+        pico_led.on()
+        
+        speaker_beep()
+        
+        pin_out_blinker.off()
+        
+        pico_led.off()
+        
+    # Other logic can run here
+    time.sleep_ms(1)
